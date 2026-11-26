@@ -2489,6 +2489,22 @@ makeTlvEngine('bx', BX).init('bx_sel','bx_form');
 /* ════════════════════════════════════════
    LUMEN COMMANDS
 ════════════════════════════════════════ */
+/* ts2 dynamic data rate (0x28 byte 2): fastest rate the device may switch to when a payload doesn't fit */
+const TS2_DR_NAMES = {0:'DR5 SF7',1:'DR4 SF8',2:'DR3 SF9',3:'DR2 SF10',4:'DR1 SF11',5:'DR0 SF12',6:'DR1–3 array'};
+const TS2_DR_MAXPL = {0:222,1:222,2:115,3:51,4:51,5:51,6:51};
+function ts2DrExtField(id){
+  return `<div class="field"><label for="${id}">Dynamic DR — fastest rate allowed for large payloads</label><select id="${id}"><option value="">Off — fixed data rate (1 byte, works on all firmware)</option>${Object.entries(TS2_DR_NAMES).map(([v,n])=>`<option value="${v}">${v} — ${n} (max ${TS2_DR_MAXPL[v]} B)</option>`).join('')}</select></div>`;
+}
+function ts2DrExtBuild(dr, id){
+  const raw = document.getElementById(id).value;
+  if (raw === '') return null;
+  const ext = Number(raw);
+  if (dr === 7) throw new Error('Dynamic DR has no effect with ADR — choose a fixed data rate or turn dynamic DR off.');
+  if (ext > dr) throw new Error('The fastest allowed rate must be the same as or faster than the data rate (option number ≤ data rate).');
+  return ext;
+}
+const TS2_DR_EXT_DESC = ' Optional dynamic DR (ts2 firmware with "Dynamic DR"): when a payload is too big for the data rate, the device switches to faster rates (bigger payloads) up to the chosen one, and truncates beyond it. Leave it off for the 1-byte value that older firmware requires.';
+
 const LM = [
   {id:'lm_setFlags',cat:'Setter',name:'Set Device Flags',tag:0x20,size:1,
    desc:'Bit 0: BLE_FWU_ENABLED · Bit 1: GNSS_ENABLE · Bit 2: WIFI_ENABLE · Bit 3: ACCELERATION_ENABLE · Bit 4: BLE_ENABLE.',
@@ -2512,9 +2528,9 @@ const LM = [
   {id:'lm_setAdvFwu',cat:'Setter',name:'Set ADVERTISEMENT_FWU_DURATION',tag:0x24,size:1,desc:'BLE FWU advertising duration in minutes (uint8). Default: 1 min.',
    form(){return`<div class="field"><label for="lmadv_m">ADVERTISEMENT_FWU_DURATION (min)</label><input id="lmadv_m" type="number" min="1" max="255" value="1"></div>`;},
    build(){const m=xn('lmadv_m',1,255);return{tag:this.tag,size:this.size,dataBytes:[m],summary:`ADV_FWU=${m} min`,details:[`=${xh(m)}`]};}},
-  {id:'lm_setDR',cat:'Setter',name:'Set DATA_RATE',tag:0x28,size:1,desc:'Set LoRaWAN data rate or ADR mode.',
-   form(){return`<div class="field"><label for="lmdr_v">DATA_RATE</label><select id="lmdr_v"><option value="7">111=ADR</option><option value="0">000=DR5 SF7</option><option value="1">001=DR4 SF8</option><option value="2" selected>010=DR3 SF9/US_SF7</option><option value="3">011=DR2 SF10</option><option value="4">100=DR1 SF11</option><option value="5">101=DR0 SF12</option><option value="6">110=DR1–3 array</option></select></div>`;},
-   build(){const v=xn('lmdr_v',0,7);const m={0:'DR5',1:'DR4',2:'DR3',3:'DR2',4:'DR1',5:'DR0',6:'DR1-3',7:'ADR'};return{tag:this.tag,size:this.size,dataBytes:[v],summary:`DATA_RATE=${m[v]||v}`,details:[`=${xh(v)}`]};}},
+  {id:'lm_setDR',cat:'Setter',name:'Set DATA_RATE',tag:0x28,size:null,desc:'Set LoRaWAN data rate or ADR mode.'+TS2_DR_EXT_DESC,
+   form(){return`<div class="field"><label for="lmdr_v">DATA_RATE</label><select id="lmdr_v"><option value="7">111=ADR</option><option value="0">000=DR5 SF7</option><option value="1">001=DR4 SF8</option><option value="2" selected>010=DR3 SF9/US_SF7</option><option value="3">011=DR2 SF10</option><option value="4">100=DR1 SF11</option><option value="5">101=DR0 SF12</option><option value="6">110=DR1–3 array</option></select></div>${ts2DrExtField('lmdr_ext')}`;},
+   build(){const v=xn('lmdr_v',0,7);const m={0:'DR5',1:'DR4',2:'DR3',3:'DR2',4:'DR1',5:'DR0',6:'DR1-3',7:'ADR'};const ext=ts2DrExtBuild(v,'lmdr_ext');return{tag:this.tag,dataBytes:ext===null?[v]:[v,ext],summary:ext===null?`DATA_RATE=${m[v]||v}`:`DATA_RATE=${m[v]||v} · dynamic up to ${m[ext]}`,details:ext===null?[`dr=${xh(v)}`]:[`dr=${xh(v)}`,`dr_ext=${xh(ext)} (${TS2_DR_NAMES[ext]}, max ${TS2_DR_MAXPL[ext]} B)`]};}},
   {id:'lm_setWifiAp',cat:'Setter',name:'Set WiFi AP Constraint',tag:0x2A,size:1,desc:'Min WiFi APs before skipping GNSS (0=always run GNSS).',
    form(){return`<div class="field"><label for="lmwap_v">MIN_WIFI_APS (0=disabled)</label><input id="lmwap_v" type="number" min="0" max="255" value="3"></div>`;},
    build(){const v=xn('lmwap_v',0,255);return{tag:this.tag,size:this.size,dataBytes:[v],summary:v===0?'WiFi AP constraint disabled':`Skip GNSS if WiFi≥${v} APs`,details:[`=${xh(v)}`]};}},
@@ -2559,7 +2575,7 @@ const LM = [
   {id:'lm_gScan',     cat:'Getter',name:'Get Scan Counts',               tag:0x4B,size:0,desc:'Request GNSS/WiFi/BLE scan counts.',form(){return xeh(this.desc);},build(){return xnd(this,'Get Scan Counts');}},
   {id:'lm_gBattLvl',  cat:'Getter',name:'Get Battery Thresholds',        tag:0x4C,size:0,desc:'Request low and critical battery thresholds.',form(){return xeh(this.desc);},build(){return xnd(this,'Get Battery Thresholds');}},
   {id:'lm_gWifiAp',   cat:'Getter',name:'Get WiFi AP Constraint',        tag:0x4D,size:0,desc:'Request the min WiFi AP threshold.',form(){return xeh(this.desc);},build(){return xnd(this,'Get WiFi AP Constraint');}},
-  {id:'lm_gADR',      cat:'Getter',name:'Get DATA_RATE / ADR',           tag:0x4E,size:0,desc:'Request current data rate or ADR setting.',form(){return xeh(this.desc);},build(){return xnd(this,'Get DATA_RATE / ADR');}},
+  {id:'lm_gADR',      cat:'Getter',name:'Get DATA_RATE / ADR',           tag:0x4E,size:0,desc:'Request current data rate or ADR setting (newer ts2 firmware also returns the dynamic-DR rate as a 2nd byte).',form(){return xeh(this.desc);},build(){return xnd(this,'Get DATA_RATE / ADR');}},
   {id:'lm_gBatchCnt', cat:'Getter',name:'Get Batch Size',                tag:0x50,size:0,desc:'Request SaF batch size.',form(){return xeh(this.desc);},build(){return xnd(this,'Get Batch Size');}},
   {id:'lm_gMotionV2', cat:'Getter',name:'Get Motion Detection Plan (v2)',tag:0x60,size:0,desc:'Request the full 6-parameter v2 motion detection plan.',form(){return xeh(this.desc);},build(){return xnd(this,'Get Motion Detection Plan (v2)');}},
   {id:'lm_gBleConfig', cat:'Getter',name:'Get BLE Configuration',        tag:0x51,size:0,desc:'Request the full BLE scan and filter configuration (16 bytes: scan_seconds, advert_minutes, max_scan_result, min_rssi, filter_type, filter_data[11]).',form(){return xeh(this.desc);},build(){return xnd(this,'Get BLE Configuration');}},
@@ -2708,12 +2724,17 @@ const CL = [
   clGet('LTE','cl_gApn','Get LTE APN',0xB1,'Request the configured APN (ASCII).'),
   clGet('LTE','cl_gApiKey','Get LTE API Key',0xB2,'Request the configured API key (ASCII).'),
   clGet('LTE','cl_gLteCon','Get LTE Connection',0xB3,'Request upload time, chunk size, timeout, back-off and retry count (9 bytes).'),
+  {group:'LTE',id:'cl_setSilence',cat:'Setter',name:'Set Radio Silence',tag:0xA4,size:5,
+   desc:'Switches the radio off completely — no LTE and no LoRaWAN uplinks — for the given period, counted from when the device processes this downlink. 0 ends a running silence. ↺ answers with 0xB5.',
+   form(){return`<div class="frow"><div class="field"><label for="clsl_n">Duration (0 = end silence)</label><input id="clsl_n" type="number" min="0" value="24"></div><div class="field"><label for="clsl_u">Unit</label><select id="clsl_u"><option value="60">minutes</option><option value="3600" selected>hours</option><option value="86400">days</option></select></div></div><p style="font-size:0.75rem;color:var(--warn)">While silent the device sends nothing, so it can't receive downlinks either: silence can't be cancelled remotely and only ends when the period runs out. The remaining time is counted down in whole days (see 0xB5). Silence is only armed by this downlink; a reboot may not resume it.</p>`;},
+   build(){const n=xn('clsl_n',0,4294967295),u=xn('clsl_u',60,86400);const secs=n*u;if(secs>0xFFFFFFFF)throw new Error('Duration too long (max ~136 years).');const b=[(secs>>>24)&255,(secs>>>16)&255,(secs>>>8)&255,secs&255];const uName={60:'min',3600:'h',86400:'d'}[u];return{tag:this.tag,size:this.size,dataBytes:[1,...b],summary:secs?`Radio silence for ${n} ${uName} (${secs} s)`:'End radio silence',details:[`method=01 (period)`,`period=${b.map(xh).join('')} (${secs} s)`]};}},
+  clGet('LTE','cl_gSilence','Get Radio Silence',0xB5,'Request radio silence: method (1 = period) and remaining period in seconds, counted down in whole days (5 bytes).'),
 
   /* ── LoRaWAN ── */
-  {group:'LoRaWAN',id:'cl_setDR',cat:'Setter',name:'Set Data Rate',tag:0x28,size:1,desc:'LoRaWAN data rate or ADR mode (0–7).',
-   form(){return`<div class="field"><label for="cldr_v">DATA_RATE</label><select id="cldr_v">${Object.entries(CL_DR).map(([v,n])=>`<option value="${v}"${v==='2'?' selected':''}>${v} — ${n}</option>`).join('')}</select></div>`;},
-   build(){const v=xn('cldr_v',0,7);return{tag:this.tag,size:this.size,dataBytes:[v],summary:`DATA_RATE=${CL_DR[v]}`,details:[`=${xh(v)}`]};}},
-  clGet('LoRaWAN','cl_gDR','Get Data Rate',0x4E,'Request the current data rate / ADR setting.'),
+  {group:'LoRaWAN',id:'cl_setDR',cat:'Setter',name:'Set Data Rate',tag:0x28,size:null,desc:'LoRaWAN data rate or ADR mode (0–7).'+TS2_DR_EXT_DESC,
+   form(){return`<div class="field"><label for="cldr_v">DATA_RATE</label><select id="cldr_v">${Object.entries(CL_DR).map(([v,n])=>`<option value="${v}"${v==='2'?' selected':''}>${v} — ${n}</option>`).join('')}</select></div>${ts2DrExtField('cldr_ext')}`;},
+   build(){const v=xn('cldr_v',0,7);const ext=ts2DrExtBuild(v,'cldr_ext');return{tag:this.tag,dataBytes:ext===null?[v]:[v,ext],summary:ext===null?`DATA_RATE=${CL_DR[v]}`:`DATA_RATE=${CL_DR[v]} · dynamic up to ${CL_DR[ext]}`,details:ext===null?[`dr=${xh(v)}`]:[`dr=${xh(v)}`,`dr_ext=${xh(ext)} (${TS2_DR_NAMES[ext]}, max ${TS2_DR_MAXPL[ext]} B)`]};}},
+  clGet('LoRaWAN','cl_gDR','Get Data Rate',0x4E,'Request the data rate and, on newer ts2 firmware, the dynamic-DR rate (1–2 bytes).'),
 
   /* ── Motion ── */
   {group:'Motion',id:'cl_setMotionV2',cat:'Setter',name:'Set Motion Detection Plan (v2)',tag:0x30,size:7,
@@ -2765,10 +2786,10 @@ const CL_REF = {
     ['0xA1 ↺','0xB1','APN','1–32','ASCII','—'],
     ['0xA2 ↺','0xB2','API key','1–32','ASCII','—'],
     ['0xA3 ↺','0xB3','Connection','1–9','upload time u16 min UTC · chunk u16 · timeout u16 s · back-off u16 min · retries u8','partial write allowed'],
-    ['0xA4','0xB5','Silence','—','reserved','not implemented in firmware'],
+    ['0xA4 ↺','0xB5','Radio silence','5','method u8 (1 = period) · period u32 s','0 = end silence · LTE and LoRaWAN off · remaining time counted down in days'],
   ],
   'LoRaWAN': [
-    ['0x28','0x4E','Data rate','1','0 DR5 … 5 DR0 · 6 DR1–3 · 7 ADR','0–7'],
+    ['0x28','0x4E','Data rate','1–2','dr u8 (0 DR5 … 5 DR0 · 6 DR1–3 · 7 ADR) · dr_ext u8 (optional dynamic-DR rate)','0–7 · dr_ext ≤ dr, ignored with ADR · 1 byte for older firmware'],
   ],
   'Motion': [
     ['0x30 ↺','0x60','Motion plan v2','7','acc_thresh u16 mg · slice s · win · req · start · stop','30–16000 mg · 1 / 5 / 3 / 3 / 4'],
@@ -2880,7 +2901,7 @@ sm$('sm_bs').value='3A1C2004B018006403E803840E10280002'; sm_decode(); sm_upd();
 (function() {
   if (!('serviceWorker' in navigator)) return;
   const swCode = `
-const CACHE = 'truvami-v5';
+const CACHE = 'truvami-v6';
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.add(self.location.href)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
