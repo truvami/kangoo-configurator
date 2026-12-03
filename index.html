@@ -263,6 +263,26 @@
     .ref-table tr:last-child td { border-bottom: none; }
     .ref-table td:first-child { font-family: var(--mono); font-size: 0.75rem; color: var(--accent); }
 
+    /* ── DYNAMIC POWER DIAGRAMS ── */
+    .dp-wrap { overflow-x: auto; margin: 10px 0 18px; }
+    .dp-svg { display: block; width: 100%; min-width: 640px; height: auto; }
+    .dp-box { fill: var(--surface-2); stroke: var(--border-hi); stroke-width: 1.2; }
+    .dp-box.full { stroke: var(--accent-2); }
+    .dp-box.save { stroke: var(--accent); }
+    .dp-box.cruise { stroke: var(--muted); stroke-dasharray: 5 4; }
+    .dp-box.bad { stroke: var(--warn); }
+    .dp-box.good { stroke: var(--accent); }
+    .dp-t { fill: var(--text); font: 600 14px Inter, system-ui, sans-serif; }
+    .dp-s { fill: var(--muted); font: 12px Inter, system-ui, sans-serif; }
+    .dp-m { fill: var(--accent); font: 11px var(--mono); }
+    .dp-mw { fill: var(--warn); font: 11px var(--mono); }
+    .dp-ln { stroke: var(--muted); stroke-width: 1.4; fill: none; }
+    .dp-ln.down { stroke: var(--accent); }
+    .dp-ln.up { stroke: var(--warn); }
+    .dp-hd { fill: var(--muted); } .dp-hd.down { fill: var(--accent); } .dp-hd.up { fill: var(--warn); }
+    .dp-list { display: grid; gap: 6px; font-size: 0.82rem; padding-left: 18px; }
+    .dp-list code { font-family: var(--mono); font-size: 0.76rem; }
+
     /* ── HINT ── */
     .hint-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; font-size: 0.78rem; color: var(--muted); line-height: 1.8; }
     .hint-box strong { color: var(--text); }
@@ -611,7 +631,7 @@
 <div id="panel-cellular" class="tab-panel">
   <div class="page-hdr">
     <h1>Cellular — Settings Downlink Payload</h1>
-    <p>Cellular tracker based on the ts2 platform: <strong>LoRaWAN</strong> for settings and live uplinks, <strong>LTE-M</strong> for daily bulk upload of the stored buffer, and an <strong>active GNSS receiver</strong> (GNSS-SA) for positioning. Same TLV container as Lumen, plus LTE (<code>0xA1–0xB3</code>) and GPS (<code>0xC1–0xD2</code>) tags.</p>
+    <p>Cellular tracker based on the ts2 platform: <strong>LoRaWAN</strong> for settings and live uplinks, <strong>LTE-M</strong> for daily bulk upload of the stored buffer, and an <strong>active GNSS receiver</strong> (GNSS-SA) for positioning. Same TLV container as Lumen, plus LTE (<code>0xA1–0xB3</code>) and GPS (<code>0xC1–0xD3</code>) tags.</p>
   </div>
   <div class="info-row">
     <span class="info-pill">Container: <span class="mono">0x4C</span></span>
@@ -651,6 +671,114 @@
       <h2>Explanation</h2>
       <div id="cl_expl" class="steps" style="margin-top:10px"></div>
     </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h2>How dynamic GNSS power works <span class="mono" style="font-size:0.8rem;color:var(--muted)">0xC3</span></h2>
+    <div class="card-sub">While the receiver is on, the firmware rates every fix and steps the u-blox between power levels. Good fixes in a row step it down to save power; bad fixes in a row step it back up for accuracy. The current level is sent as the last byte of every port 10 uplink.</div>
+
+    <h3 style="margin:6px 0 2px;font-size:0.9rem">1 · Power levels</h3>
+    <div class="dp-wrap">
+      <svg class="dp-svg" viewBox="0 0 760 240" role="img" aria-label="State diagram: full power steps down to power save, then cruise, after good fixes; steps back up after bad fixes">
+        <defs>
+          <marker id="dpHd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="dp-hd down"/></marker>
+          <marker id="dpHu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="dp-hd up"/></marker>
+          <marker id="dpHm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="dp-hd"/></marker>
+        </defs>
+        <!-- level labels -->
+        <text x="240" y="30" text-anchor="middle" class="dp-s">level ≥ 1</text>
+        <text x="520" y="30" text-anchor="middle" class="dp-s">level 2</text>
+        <!-- step-down labels -->
+        <text x="240" y="50" text-anchor="middle" class="dp-m">switch_low_duration</text>
+        <text x="240" y="64" text-anchor="middle" class="dp-s">good fixes in a row</text>
+        <text x="520" y="50" text-anchor="middle" class="dp-m">switch_low_duration</text>
+        <text x="520" y="64" text-anchor="middle" class="dp-s">good fixes in a row</text>
+        <!-- states -->
+        <rect x="10" y="74" width="180" height="78" rx="10" class="dp-box full"/>
+        <text x="100" y="102" text-anchor="middle" class="dp-t">Full power</text>
+        <text x="100" y="121" text-anchor="middle" class="dp-s">continuous tracking</text>
+        <text x="100" y="139" text-anchor="middle" class="dp-m">power_mode 0</text>
+        <rect x="290" y="74" width="180" height="78" rx="10" class="dp-box save"/>
+        <text x="380" y="102" text-anchor="middle" class="dp-t">Power save</text>
+        <text x="380" y="121" text-anchor="middle" class="dp-s">PSMCT · update every 3 s</text>
+        <text x="380" y="139" text-anchor="middle" class="dp-m">power_mode 1</text>
+        <rect x="570" y="74" width="180" height="78" rx="10" class="dp-box cruise"/>
+        <text x="660" y="102" text-anchor="middle" class="dp-t">Cruise</text>
+        <text x="660" y="121" text-anchor="middle" class="dp-s">reserved, no change yet</text>
+        <text x="660" y="139" text-anchor="middle" class="dp-m">power_mode 2</text>
+        <!-- arrows -->
+        <line x1="192" y1="94" x2="286" y2="94" class="dp-ln down" marker-end="url(#dpHd)"/>
+        <line x1="472" y1="94" x2="566" y2="94" class="dp-ln down" marker-end="url(#dpHd)"/>
+        <line x1="288" y1="132" x2="194" y2="132" class="dp-ln up" marker-end="url(#dpHu)"/>
+        <line x1="568" y1="132" x2="474" y2="132" class="dp-ln up" marker-end="url(#dpHu)"/>
+        <!-- step-up labels -->
+        <text x="240" y="172" text-anchor="middle" class="dp-mw">switch_high_duration</text>
+        <text x="240" y="186" text-anchor="middle" class="dp-s">bad fixes in a row</text>
+        <text x="520" y="172" text-anchor="middle" class="dp-mw">switch_high_duration</text>
+        <text x="520" y="186" text-anchor="middle" class="dp-s">bad fixes in a row</text>
+        <!-- start -->
+        <line x1="100" y1="212" x2="100" y2="156" class="dp-ln" marker-end="url(#dpHm)"/>
+        <text x="112" y="226" class="dp-s">every receiver power-on starts here</text>
+      </svg>
+    </div>
+
+    <h3 style="margin:6px 0 2px;font-size:0.9rem">2 · How each fix is rated</h3>
+    <div class="dp-wrap">
+      <svg class="dp-svg" viewBox="0 0 760 296" role="img" aria-label="Flow chart: invalid fix resets counters; hAcc above high threshold counts as bad; hAcc below low threshold with enough satellites counts as good; anything in between resets counters">
+        <!-- column: decisions -->
+        <rect x="20" y="10" width="300" height="38" rx="19" class="dp-box"/>
+        <text x="170" y="34" text-anchor="middle" class="dp-t">New fix from the receiver</text>
+        <rect x="20" y="68" width="300" height="40" rx="8" class="dp-box"/>
+        <text x="170" y="93" text-anchor="middle" class="dp-t">Has a position?</text>
+        <rect x="20" y="128" width="300" height="40" rx="8" class="dp-box"/>
+        <text x="170" y="153" text-anchor="middle" class="dp-t">hAcc &gt; hacc_high?</text>
+        <rect x="20" y="188" width="300" height="40" rx="8" class="dp-box"/>
+        <text x="170" y="213" text-anchor="middle" class="dp-t">hAcc &lt; hacc_low and sats ≥ sat_high?</text>
+        <rect x="20" y="248" width="300" height="40" rx="8" class="dp-box"/>
+        <text x="170" y="268" text-anchor="middle" class="dp-t">In between → reset both counters</text>
+        <text x="170" y="282" text-anchor="middle" class="dp-s">stays on the current level</text>
+        <!-- vertical arrows -->
+        <line x1="170" y1="48" x2="170" y2="65" class="dp-ln" marker-end="url(#dpHm)"/>
+        <line x1="170" y1="108" x2="170" y2="125" class="dp-ln" marker-end="url(#dpHm)"/>
+        <text x="180" y="121" class="dp-s">yes</text>
+        <line x1="170" y1="168" x2="170" y2="185" class="dp-ln" marker-end="url(#dpHm)"/>
+        <text x="180" y="181" class="dp-s">no</text>
+        <line x1="170" y1="228" x2="170" y2="245" class="dp-ln" marker-end="url(#dpHm)"/>
+        <text x="180" y="241" class="dp-s">no</text>
+        <!-- horizontal arrows + outcomes -->
+        <line x1="322" y1="88" x2="416" y2="88" class="dp-ln" marker-end="url(#dpHm)"/>
+        <text x="369" y="81" text-anchor="middle" class="dp-s">no</text>
+        <rect x="420" y="68" width="320" height="40" rx="8" class="dp-box"/>
+        <text x="580" y="86" text-anchor="middle" class="dp-t">Reset both counters</text>
+        <text x="580" y="101" text-anchor="middle" class="dp-s">a lost fix does not count as bad</text>
+        <line x1="322" y1="148" x2="416" y2="148" class="dp-ln up" marker-end="url(#dpHu)"/>
+        <text x="369" y="141" text-anchor="middle" class="dp-s">yes</text>
+        <rect x="420" y="128" width="320" height="40" rx="8" class="dp-box bad"/>
+        <text x="580" y="146" text-anchor="middle" class="dp-t">BAD +1 · good = 0</text>
+        <text x="580" y="161" text-anchor="middle" class="dp-s">enough in a row → step up</text>
+        <line x1="322" y1="208" x2="416" y2="208" class="dp-ln down" marker-end="url(#dpHd)"/>
+        <text x="369" y="201" text-anchor="middle" class="dp-s">yes</text>
+        <rect x="420" y="188" width="320" height="40" rx="8" class="dp-box good"/>
+        <text x="580" y="206" text-anchor="middle" class="dp-t">GOOD +1 · bad = 0</text>
+        <text x="580" y="221" text-anchor="middle" class="dp-s">enough in a row → step down</text>
+      </svg>
+    </div>
+
+    <h3 style="margin:6px 0 6px;font-size:0.9rem">3 · Example with the defaults (1 · 6 m · 10 m · 5 sats · 60 · 60)</h3>
+    <ul class="dp-list">
+      <li>The receiver powers on in <strong>full power</strong>. After 60 fixes in a row better than 6 m with at least 5 satellites, it switches to <strong>power save</strong> (PSMCT).</li>
+      <li>If 60 fixes in a row are worse than 10 m, it goes back to <strong>full power</strong>.</li>
+      <li>Fixes between 6 and 10 m reset both counts. The receiver stays where it is: a dead band that stops it from flapping.</li>
+      <li>Counts are in fixes, not seconds: about 1 per second at full power, and fewer in power save, so stepping back up takes longer there.</li>
+      <li>Every power-on starts at full power again, so this pays off when GNSS stays on for long stretches (continuous moving tracking, cont_op). A short scan rarely lives long enough to step down.</li>
+    </ul>
+
+    <h3 style="margin:14px 0 6px;font-size:0.9rem">Firmware notes (current ts2_lib)</h3>
+    <ul class="dp-list" style="color:var(--muted)">
+      <li>The cruise check is inverted: level <code>1</code> currently also allows cruise and level <code>2</code> stops at power save. Cruise sends nothing new to the receiver yet, but stepping up from cruise goes through power save, so a degradation needs two rounds of bad fixes to reach full power.</li>
+      <li>A fix without a position resets the counters instead of counting as bad. Losing the signal entirely (tunnel, indoors) never steps back up to full power.</li>
+      <li>Set the C2 power mode to <code>0</code> (full) when using this. With C2 = 1 the receiver already starts in PSMCT while the firmware thinks it is at full power, and uplinks report <code>power_mode 0</code>.</li>
+      <li><code>sog_low</code> / <code>sog_high</code> are stored but not used yet.</li>
+    </ul>
   </div>
   <div class="card" style="margin-top:18px">
     <h2>All Cellular settings</h2>
@@ -2706,6 +2834,11 @@ const CL = [
    build(){const c=xn('clc_const',0,7),pm=xn('clc_pm',0,1),dyn=xn('clc_dyn',0,10),spd=xn('clc_motspd',0,255),dist=xn('clc_motdist',0,255);if(!(dyn in CL_DYN))throw new Error('Dynamic model 1 is not used.');const hold=spd?`static hold < ${spd} cm/s (${(spd*0.036).toFixed(1)} km/h), exit after ${dist} m`:'static hold off';return{tag:this.tag,size:this.size,dataBytes:[c,pm,dyn,spd,dist],summary:`${CL_CONST[c]} · ${pm?'Low power':'Full power'} · ${CL_DYN[dyn]} · ${hold}`,details:[`constellation=${xh(c)}`,`power_mode=${xh(pm)}`,`dyn_model=${xh(dyn)} (${CL_DYN[dyn]})`,`mot_speed_thrs=${xh(spd)} (${spd} cm/s)`,`mot_dist_thrs=${xh(dist)} (${dist} m)`]};}},
   clGet('Active GNSS','cl_gGpsCfg','Get GPS Config',0xD1,'Request scan duration, cool-off and DOP thresholds (10 bytes).'),
   clGet('Active GNSS','cl_gGpsConst','Get GPS Receiver Config',0xD2,'Request constellation, power mode, dynamic model and static hold thresholds (5 bytes).'),
+  {group:'Active GNSS',id:'cl_setGpsDyn',cat:'Setter',name:'Set GPS Dynamic Power',tag:0xC3,size:10,
+   desc:'Lets the receiver step down from full power to power save (PSMCT) while fixes are good, and back up when they get worse. Every fix is rated: GOOD if hAcc < low threshold and enough satellites, BAD if hAcc > high threshold. After N good fixes in a row it steps down one level, after N bad fixes in a row it steps up one level. See "How dynamic GNSS power works" below. ↺ answers with 0xD3.',
+   form(){return`<div class="field"><label for="cld_lvl">Lowest power level allowed</label><select id="cld_lvl"><option value="0">0 — Off (always full power)</option><option value="1" selected>1 — Down to power save (PSMCT)</option><option value="2">2 — Down to cruise</option></select></div><div class="frow"><div class="field"><label for="cld_hlo">Good if hAcc &lt; (m)</label><input id="cld_hlo" type="number" min="0" max="255" value="6"></div><div class="field"><label for="cld_hhi">Bad if hAcc &gt; (m)</label><input id="cld_hhi" type="number" min="0" max="255" value="10"></div></div><div class="field"><label for="cld_sat">…and at least N satellites for GOOD (0 = no check)</label><input id="cld_sat" type="number" min="0" max="255" value="5"></div><div class="frow"><div class="field"><label for="cld_swl">Step down after N good fixes</label><input id="cld_swl" type="number" min="1" max="65535" value="60"></div><div class="field"><label for="cld_swh">Step up after N bad fixes</label><input id="cld_swh" type="number" min="1" max="65535" value="60"></div></div><div class="frow"><div class="field"><label for="cld_slo">sog_low (km/h, not used yet)</label><input id="cld_slo" type="number" min="0" max="255" value="4"></div><div class="field"><label for="cld_shi">sog_high (km/h, not used yet)</label><input id="cld_shi" type="number" min="0" max="255" value="4"></div></div><p style="font-size:0.75rem;color:var(--warn)">Firmware notes (current ts2_lib): level 1 actually allows cruise and level 2 stops at power save (inverted check); cruise doesn't change the receiver yet, it is a label only. Fixes without a position reset the counters instead of counting as bad, so losing the fix entirely doesn't step back up. Use C2 power mode 0 (full) together with this, the steps start from full power.</p>`;},
+   build(){const lvl=xn('cld_lvl',0,2),lo=xn('cld_hlo',0,255),hi=xn('cld_hhi',0,255),sat=xn('cld_sat',0,255),swl=xn('cld_swl',1,65535),swh=xn('cld_swh',1,65535),slo=xn('cld_slo',0,255),shi=xn('cld_shi',0,255);if(lo>hi)throw new Error('Good hAcc threshold must be ≤ the bad threshold.');const lvlName=['off','down to power save','down to cruise'][lvl];return{tag:this.tag,size:this.size,dataBytes:[lvl,lo,hi,slo,shi,sat,...xw(swl),...xw(swh)],summary:lvl?`Dynamic power ${lvlName} · good < ${lo} m${sat?` & ≥ ${sat} sats`:''} × ${swl} · bad > ${hi} m × ${swh}`:'Dynamic power off (always full power)',details:[`max_power_level=${xh(lvl)} (${lvlName})`,`hacc_low=${xh(lo)} (${lo} m)`,`hacc_high=${xh(hi)} (${hi} m)`,`sog_low=${xh(slo)} (not used)`,`sog_high=${xh(shi)} (not used)`,`sat_high=${xh(sat)}${sat?` (${sat} sats)`:' (no check)'}`,`switch_low_duration=${xwh(swl)} (${swl} fixes)`,`switch_high_duration=${xwh(swh)} (${swh} fixes)`]};}},
+  clGet('Active GNSS','cl_gGpsDyn','Get GPS Dynamic Power',0xD3,'Request the dynamic power settings (10 bytes): level, hAcc low/high, sog low/high, sats, step-down and step-up fix counts.'),
   clGet('Active GNSS','cl_gScan','Get Scan Counts',0x4B,'Request the GNSS scan counter (uint16) and WiFi scan counter (uint16).'),
 
   /* ── LTE ── */
@@ -2765,6 +2898,9 @@ const CL = [
   clGet('Device','cl_gRstCnt','Get Reset Count',0x49,'Request the reset counter.'),
   clGet('Device','cl_gRstCause','Get Reset Cause',0x4A,'Request the last reset cause.'),
   {group:'Device',id:'cl_rReset',cat:'Runner',name:'Reset Device',tag:0x81,size:0,desc:'Reboot the device.',form(){return xeh(this.desc);},build(){return xnd(this,'Reset Device');}},
+  {group:'Device',id:'cl_rFactory',cat:'Runner',name:'Enter Factory Mode',tag:0x85,size:0,desc:'Puts the device back into factory (shipping) mode: stops localization, BLE, GNSS, LTE, motion detection and LoRaWAN, and stays that way after a reboot.',
+   form(){return xeh(this.desc)+`<p style="font-size:0.75rem;color:var(--warn);margin-top:8px">The device stops all radios, so it can't be woken up remotely. The only way back to field mode is 3 short presses on the button. Expect no settings answer after this downlink.</p>`;},
+   build(){return xnd(this,'Enter Factory Mode');}},
 ];
 makeTlvEngine('cl', CL).init('cl_sel','cl_form');
 
@@ -2779,8 +2915,9 @@ const CL_REF = {
   'Active GNSS': [
     ['0xC1 ↺','0xD1','GPS config','2–10','scan_duration u16 s · cooloff u16 s · hdop · vdop · pdop u16 (DOP×10)','partial write allowed · 0 = criterion off'],
     ['0xC2 ↺','0xD2','GPS receiver config','5','constellation u8 · power_mode u8 · dyn_model u8 · static hold speed u8 cm/s · static hold distance u8 m','0–7 (0 = GPS+Gal+BDS) · 0 full / 1 low power · 0 portable, 2 stationary, 3 pedestrian, 4 automotive, 5 sea, 6–8 airborne, 9 wrist, 10 bike · 0 = static hold off'],
+    ['0xC3 ↺','0xD3','GPS dynamic power','10','max_power_level u8 · hacc_low u8 m · hacc_high u8 m · sog_low u8 · sog_high u8 · sat_high u8 · switch_low_duration u16 fixes · switch_high_duration u16 fixes','0 off / 1 power save / 2 cruise · 1 · 6 · 10 · 4 · 4 · 5 · 60 · 60 · sog not used yet'],
     ['—','0x4B','Scan counts','4','gnss u16 · wifi u16','read only'],
-    ['—','port 10','GNSS position uplink','20','status · lat · lon · alt · ts · voltage · ttf · pdop · sats','lat/lon 1e-6°, alt dm'],
+    ['—','port 10','GNSS position uplink','20–23','status · lat · lon · alt · ts · voltage · ttf · pdop · sats · hAcc m · SOG km/h · power_mode','lat/lon 1e-6°, alt dm · last 3 bytes on newer firmware · power_mode 0 full / 1 power save / 2 cruise'],
   ],
   'LTE': [
     ['0xA1 ↺','0xB1','APN','1–32','ASCII','—'],
@@ -2807,6 +2944,7 @@ const CL_REF = {
     ['—','0x49','Reset count','2','u16','read only'],
     ['—','0x4A','Reset cause','4','u32','read only'],
     ['0x81','—','Reset device','0','—','action'],
+    ['0x85','—','Factory mode','0','—','all radios off, kept after reboot · exit = 3 short button presses'],
   ],
 };
 (function clRenderRef(){
@@ -2901,7 +3039,7 @@ sm$('sm_bs').value='3A1C2004B018006403E803840E10280002'; sm_decode(); sm_upd();
 (function() {
   if (!('serviceWorker' in navigator)) return;
   const swCode = `
-const CACHE = 'truvami-v6';
+const CACHE = 'truvami-v7';
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.add(self.location.href)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
