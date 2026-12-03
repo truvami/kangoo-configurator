@@ -2621,17 +2621,17 @@ makeTlvEngine('bx', BX).init('bx_sel','bx_form');
 const TS2_DR_NAMES = {0:'DR5 SF7',1:'DR4 SF8',2:'DR3 SF9',3:'DR2 SF10',4:'DR1 SF11',5:'DR0 SF12',6:'DR1–3 array'};
 const TS2_DR_MAXPL = {0:222,1:222,2:115,3:51,4:51,5:51,6:51};
 function ts2DrExtField(id){
-  return `<div class="field"><label for="${id}">Dynamic DR — fastest rate allowed for large payloads</label><select id="${id}"><option value="">Off — fixed data rate (1 byte, works on all firmware)</option>${Object.entries(TS2_DR_NAMES).map(([v,n])=>`<option value="${v}">${v} — ${n} (max ${TS2_DR_MAXPL[v]} B)</option>`).join('')}</select></div>`;
+  return `<div class="field"><label for="${id}">Dynamic DR — fastest rate allowed for large payloads</label><select id="${id}"><option value="">Off — fixed data rate (1 byte, works on all firmware)</option>${Object.entries(TS2_DR_NAMES).map(([v,n])=>`<option value="${v}">${v} — ${n} (max ${TS2_DR_MAXPL[v]} B)${v==='6'?' · only with data rate 6, no switching':''}</option>`).join('')}</select></div>`;
 }
 function ts2DrExtBuild(dr, id){
   const raw = document.getElementById(id).value;
   if (raw === '') return null;
   const ext = Number(raw);
   if (dr === 7) throw new Error('Dynamic DR has no effect with ADR — choose a fixed data rate or turn dynamic DR off.');
-  if (ext > dr) throw new Error('The fastest allowed rate must be the same as or faster than the data rate (option number ≤ data rate).');
+  if (ext > dr) throw new Error(`Dynamic DR option ${ext} is above data rate option ${dr}. The firmware compares option numbers (0–6), not speeds: choose an option number ≤ ${dr}.`);
   return ext;
 }
-const TS2_DR_EXT_DESC = ' Optional dynamic DR (ts2 firmware with "Dynamic DR"): when a payload is too big for the data rate, the device switches to faster rates (bigger payloads) up to the chosen one, and truncates beyond it. Leave it off for the 1-byte value that older firmware requires.';
+const TS2_DR_EXT_DESC = ' Optional dynamic DR (ts2 firmware with "Dynamic DR"): when a payload is too big for the data rate, the device steps down one option number at a time (6 → 5 → … → 0) until the payload fits, stops at the chosen option and truncates there. The option number must be ≤ the data rate option. Leave it off for the 1-byte value that older firmware requires.';
 
 const LM = [
   {id:'lm_setFlags',cat:'Setter',name:'Set Device Flags',tag:0x20,size:1,
